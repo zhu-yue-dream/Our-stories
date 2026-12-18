@@ -134,6 +134,7 @@ button:focus-visible,a:focus-visible{outline:2px solid rgba(217,134,149,.5);outl
 .footer{padding:clamp(48px,8vh,76px) 20px clamp(56px,9vh,84px);text-align:center;border-top:1px solid rgba(244,229,225,.9);}
 .footer-script{font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:clamp(20px,3.6vw,28px);color:var(--rose-d);letter-spacing:3px;margin:0 0 16px;}
 .footer-note{font-size:12px;color:#c3b0ac;letter-spacing:.3em;margin:0;}
+.footer-mid{font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:clamp(20px,3.6vw,28px);color:var(--rose-d);letter-spacing:3px;margin:0 0 16px;}
 .footer-ver{margin:14px 0 0;font-size:11px;color:#ddcfcb;letter-spacing:.18em;}
 
 .fab{position:fixed;right:22px;bottom:22px;z-index:80;border:none;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#e79aa7,#c96f83);color:#fff;font-size:14px;letter-spacing:.14em;box-shadow:0 14px 30px -12px rgba(191,106,124,.75);transition:transform .25s ease;}
@@ -257,6 +258,7 @@ body.editing .item-tools{display:flex;}
     <a href="#home">首页</a>
     <a href="#timeline">时光轴</a>
     <a href="#stories">手记</a>
+    <a href="#poems">诗词</a>
     <a href="#gallery">相册</a>
   </nav>
 </header>
@@ -288,7 +290,10 @@ body.editing .item-tools{display:flex;}
   <div class="wrap">
     <div class="sec-head">
       <div class="sec-title-wrap">
-        <h2 class="sec-title">时光轴</h2>
+        <div>
+          <h2 class="sec-title">时光轴</h2>
+          <p class="sec-desc">正是江南好风景，落花时节又逢君</p>
+        </div>
         <span class="sec-line"></span>
       </div>
       <button class="add-btn" data-add="timeline">＋ 添加回忆</button>
@@ -313,13 +318,29 @@ body.editing .item-tools{display:flex;}
   </div>
 </section>
 
+<section class="section" id="poems">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-title-wrap">
+        <div>
+          <h2 class="sec-title">诗词</h2>
+          <p class="sec-desc">世界以痛吻我，我却报之以歌</p>
+        </div>
+        <span class="sec-line"></span>
+      </div>
+      <button class="add-btn" data-add="poem">＋ 写一首</button>
+    </div>
+    <div class="stories" id="poemBox"></div>
+  </div>
+</section>
+
 <section class="section" id="gallery">
   <div class="wrap">
     <div class="sec-head">
       <div class="sec-title-wrap">
         <div>
           <h2 class="sec-title">相册</h2>
-          <p class="sec-desc">照片和视频，云端一起收着</p>
+          <p class="sec-desc">亿纸映像，一直翩跹</p>
         </div>
         <span class="sec-line"></span>
       </div>
@@ -336,7 +357,8 @@ body.editing .item-tools{display:flex;}
 </section>
 
 <footer class="footer">
-  <p class="footer-script" id="footScript">愿往后每一个纪念日，都还有你。</p>
+  <p class="footer-script" id="footScript">愿往后每一个纪念日，都还有你在</p>
+  <p class="footer-mid">遇见你是我最美好的意外</p>
   <p class="footer-note">FOR US · FOREVER</p>
   <p class="footer-ver" id="footVer"></p>
 </footer>
@@ -471,7 +493,8 @@ const DEFAULT_SITE = {
       coverUrl: ''
     }
   ],
-  gallery: []
+  gallery: [],
+  poems: []
 };
 
 /* 默认写死的云端配置（改密码/换项目时可在“云端设置”里覆盖） */
@@ -482,7 +505,7 @@ const DEFAULT_CFG = {
 
 const GATE_STORAGE = 'love_gate_ok';
 const GATE_ANSWER = '天天开心安乐无忧';
-const BUILD_VERSION = 'v2026.12.17.4';
+const BUILD_VERSION = 'v2026.12.18.1';
 
 let cfg = {
   url: localStorage.getItem(LS_URL) || DEFAULT_CFG.url,
@@ -522,6 +545,7 @@ function normalize(s){
   if (!Array.isArray(s.timeline)) s.timeline = [];
   if (!Array.isArray(s.stories)) s.stories = [];
   if (!Array.isArray(s.gallery)) s.gallery = [];
+  if (!Array.isArray(s.poems)) s.poems = [];
   if (!s.startDate) s.startDate = DEFAULT_SITE.startDate;
   return s;
 }
@@ -685,30 +709,42 @@ function renderTimeline(){
   }).join('');
 }
 
-function renderStories(){
-  const box = document.getElementById('storyBox');
-  const items = (site.stories || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+function storyCard(st, kind){
+  const cover = st.coverUrl ? '<img class="story-cover" src="' + esc(st.coverUrl) + '" alt="" loading="lazy">' : '';
+  const excerpt = String(st.content || st.text || '').replace(/\s+/g, ' ').slice(0, 90);
+  return '<article class="story-card" data-read="' + esc(kind) + ':' + esc(st.id) + '">' + cover +
+    '<div class="story-body">' +
+      '<span class="story-date">' + esc(fmtDate(st.date)) +
+        (dayIndex(st.date) ? '<span class="day-tag">第 ' + dayIndex(st.date) + ' 天</span>' : '') +
+      '</span>' +
+      '<h3 class="story-title">' + esc(st.title || (kind === 'poem' ? '无题' : '无题')) + '</h3>' +
+      '<p class="story-excerpt">' + esc(excerpt) + '</p>' +
+      '<span class="story-more">阅读全文 →</span>' +
+      '<div class="item-tools">' +
+        '<button data-edit="' + esc(kind) + '" data-id="' + esc(st.id) + '">修改</button>' +
+        '<button class="danger" data-del="' + esc(kind) + '" data-id="' + esc(st.id) + '">删除</button>' +
+      '</div>' +
+    '</div></article>';
+}
+
+function renderStoryList(boxId, list, kind, emptyHtml){
+  const box = document.getElementById(boxId);
+  const items = (list || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   if (!items.length){
-    box.innerHTML = '<div class="empty">还没有写下任何文字<br>点「＋ 写一篇」，从今天开始</div>';
+    box.innerHTML = emptyHtml;
     return;
   }
-  box.innerHTML = items.map((st) => {
-    const cover = st.coverUrl ? '<img class="story-cover" src="' + esc(st.coverUrl) + '" alt="">' : '';
-    const excerpt = String(st.content || '').replace(/\s+/g, ' ').slice(0, 90);
-    return '<article class="story-card" data-read="' + esc(st.id) + '">' + cover +
-      '<div class="story-body">' +
-        '<span class="story-date">' + esc(fmtDate(st.date)) +
-          (dayIndex(st.date) ? '<span class="day-tag">第 ' + dayIndex(st.date) + ' 天</span>' : '') +
-        '</span>' +
-        '<h3 class="story-title">' + esc(st.title || '无题') + '</h3>' +
-        '<p class="story-excerpt">' + esc(excerpt) + '</p>' +
-        '<span class="story-more">阅读全文 →</span>' +
-        '<div class="item-tools">' +
-          '<button data-edit="story" data-id="' + esc(st.id) + '">修改</button>' +
-          '<button class="danger" data-del="story" data-id="' + esc(st.id) + '">删除</button>' +
-        '</div>' +
-      '</div></article>';
-  }).join('');
+  box.innerHTML = items.map((st) => storyCard(st, kind)).join('');
+}
+
+function renderStories(){
+  renderStoryList('storyBox', site.stories, 'story',
+    '<div class="empty">还没有写下任何文字<br>点「＋ 写一篇」，从今天开始</div>');
+}
+
+function renderPoems(){
+  renderStoryList('poemBox', site.poems, 'poem',
+    '<div class="empty">还没有写下任何诗句<br>点「＋ 写一首」，从第一句开始</div>');
 }
 
 function galleryTile(g){
@@ -804,6 +840,7 @@ function renderAll(){
   renderHero();
   renderTimeline();
   renderStories();
+  renderPoems();
   renderGallery();
 }
 
@@ -819,8 +856,8 @@ const modalTitle = document.getElementById('modalTitle');
 const modalBody = document.getElementById('modalBody');
 const modalDel = document.getElementById('modalDelete');
 
-function fileField(hint){
-  return '<div class="field"><label>照片 / 视频（可留空）</label>' +
+function fileField(hint, label){
+  return '<div class="field"><label>' + (label || '照片 / 视频（可留空）') + '</label>' +
     '<input type="file" id="fFile" accept="image/*,video/*">' +
     '<div class="file-hint">' + hint + '</div></div>';
 }
@@ -862,6 +899,15 @@ function openEditor(kind, id){
       '<div class="field"><label>标题</label><input type="text" id="fTitle" placeholder="给这一篇起个名字" value="' + esc(item ? item.title : '') + '"></div>' +
       '<div class="field"><label>正文</label><textarea id="fText" rows="10" placeholder="想说的话，慢慢写……">' + esc(item ? item.content : '') + '</textarea></div>' +
       fileField('可选：一张封面图');
+  }
+
+  if (kind === 'poem'){
+    modalTitle.textContent = id ? '修改诗词' : '写一首诗词';
+    modalBody.innerHTML =
+      '<div class="field"><label>日期</label><input type="date" id="fDate" value="' + esc(item ? item.date : '') + '"></div>' +
+      '<div class="field"><label>题目</label><input type="text" id="fTitle" placeholder="给这一首起个名字" value="' + esc(item ? item.title : '') + '"></div>' +
+      '<div class="field"><label>诗文</label><textarea id="fText" rows="10" placeholder="落笔成诗……">' + esc(item ? item.content : '') + '</textarea></div>' +
+      fileField('可选：一张配图', '配图（可留空）');
   }
 
   if (kind === 'gallery'){
@@ -944,6 +990,20 @@ async function onSave(){
       }
     }
 
+    if (kind === 'poem'){
+      let url = '';
+      if (editing.file){ toast('正在上传…'); url = await uploadFile(editing.file); }
+      if (editing.id){
+        const it = site.poems.find((x) => x.id === editing.id);
+        if (it){
+          it.date = val('fDate'); it.title = val('fTitle'); it.content = val('fText');
+          if (url) it.coverUrl = url;
+        }
+      } else {
+        site.poems.push({ id: uid('p'), date: val('fDate'), title: val('fTitle'), content: val('fText'), coverUrl: url });
+      }
+    }
+
     if (kind === 'gallery'){
       const cap = val('fTitle');
       const dt = val('fDate');
@@ -1009,6 +1069,7 @@ async function onDelete(){
   try {
     if (kind === 'timeline') site.timeline = site.timeline.filter((x) => x.id !== editing.id);
     if (kind === 'story')    site.stories = site.stories.filter((x) => x.id !== editing.id);
+    if (kind === 'poem')     site.poems = site.poems.filter((x) => x.id !== editing.id);
     if (kind === 'gallery')  site.gallery = site.gallery.filter((x) => x.id !== editing.id);
     await saveSite();
     closeModal();
@@ -1032,8 +1093,9 @@ function closeViewer(){
   viewerCap.textContent = '';
 }
 
-function openStory(id){
-  const st = (site.stories || []).find((x) => x.id === id);
+function openStory(id, kind){
+  const list = kind === 'poem' ? (site.poems || []) : (site.stories || []);
+  const st = list.find((x) => x.id === id);
   if (!st) return;
   const di = dayIndex(st.date);
   viewerInner.innerHTML = '<div class="reader"><h2>' + esc(st.title || '无题') + '</h2>' +
@@ -1220,6 +1282,7 @@ document.addEventListener('click', async (e) => {
     if (!confirm('确定删除吗？删除后无法恢复。')) return;
     if (kind === 'timeline') site.timeline = site.timeline.filter((x) => x.id !== id);
     if (kind === 'story')    site.stories = site.stories.filter((x) => x.id !== id);
+    if (kind === 'poem')     site.poems = site.poems.filter((x) => x.id !== id);
     if (kind === 'gallery')  site.gallery = site.gallery.filter((x) => x.id !== id);
     try {
       await saveSite();
@@ -1239,7 +1302,10 @@ document.addEventListener('click', async (e) => {
 
   const readCard = e.target.closest('[data-read]');
   if (readCard && !e.target.closest('.item-tools')){
-    openStory(readCard.getAttribute('data-read'));
+    const raw = String(readCard.getAttribute('data-read') || '');
+    const cut = raw.indexOf(':');
+    if (cut > 0) openStory(raw.slice(cut + 1), raw.slice(0, cut));
+    else openStory(raw, 'story');
     return;
   }
 });
